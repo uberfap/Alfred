@@ -15,7 +15,8 @@ const escapeXml = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt
 
 export function rewardSvg(card: Card): string {
 	const color = COLORS[card.tier];
-	const nameSize = Math.min(42, Math.floor(400 / (Math.max(1, [...card.name].length) * 0.72)));
+	const nameLength = Array.from(new Intl.Segmenter().segment(card.name)).length;
+	const nameSize = Math.min(42, Math.floor(400 / (Math.max(1, nameLength) * 0.72)));
 	const number = String(card.id + 1).padStart(3, '0');
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="190" viewBox="0 0 640 190">
 	<defs>
