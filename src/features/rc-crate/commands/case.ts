@@ -17,9 +17,9 @@ import {
 import { setTimeout } from 'node:timers/promises';
 import { CaseEconomy, RULES } from '../economy.ts';
 import { DocumentPlayerStore } from '../economy-repository.ts';
-import { CARDS, DEFAULT_WHEEL, type Tier } from '../engine.ts';
+import { CARDS, type Tier } from '../engine.ts';
 import { PlaySession } from '../play-session.ts';
-import { renderSpin } from '../spin-animation.ts';
+import { renderCaseOpening } from '../reward-card.ts';
 
 const COLORS: Record<Tier, number> = {
 	common: 0x8b98ad,
@@ -120,7 +120,7 @@ export class CaseCommand extends Command {
 		}
 		const session = new PlaySession(
 			new CaseEconomy(new DocumentPlayerStore(db)),
-			(card) => renderSpin(DEFAULT_WHEEL, card),
+			renderCaseOpening,
 			(error) => pino.warn({ err: error }, 'RC Crate renderer failed'),
 		);
 		try {
