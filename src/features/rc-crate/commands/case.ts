@@ -2,7 +2,18 @@
 // RC Crate, a feature for Research Community's Alfred.
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import { InteractionContextType, MessageFlags, type APIEmbed } from 'discord.js';
+import {
+	AttachmentBuilder,
+	ContainerBuilder,
+	escapeMarkdown,
+	InteractionContextType,
+	MediaGalleryBuilder,
+	MediaGalleryItemBuilder,
+	MessageFlags,
+	TextDisplayBuilder,
+	type APIEmbed,
+	userMention,
+} from 'discord.js';
 import { setTimeout } from 'node:timers/promises';
 import { CaseEconomy, RULES } from '../economy.ts';
 import { DocumentPlayerStore } from '../economy-repository.ts';
@@ -28,6 +39,24 @@ const embed = (heading: string, description: string, color = 0x8b5cf6): APIEmbed
 	color,
 	footer: { text: 'RC Crate · Series 02 · Virtual Research Tokens' },
 });
+
+// Match Alfred's native wide Components V2 layout rather than a narrow legacy embed.
+function openingPost(text: string, accent = 0x8b5cf6, image?: { name: string; data: Buffer }) {
+	const container = new ContainerBuilder()
+		.setAccentColor(accent)
+		.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
+	if (image)
+		container.addMediaGalleryComponents(
+			new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(`attachment://${image.name}`)),
+		);
+	return {
+		components: [container],
+		flags: MessageFlags.IsComponentsV2 as const,
+		allowedMentions: { parse: [] as [] },
+		files: image ? [new AttachmentBuilder(image.data, { name: image.name })] : [],
+		attachments: [],
+	};
+}
 
 @ApplyOptions<Command.Options>({ name: 'case', description: 'Open and collect RC Crate cards with Albert the Dealer' })
 export class CaseCommand extends Command {
@@ -186,34 +215,38 @@ export class CaseCommand extends Command {
 				});
 				return;
 			}
-			const reveal = embed(
-				result.card.name,
-				title(result.card.tier) +
-					' · ' +
-					result.card.set +
-					'\n' +
-					(result.copies === 1 ? 'New card' : 'Copy ×' + result.copies) +
-					'\n−' +
-					result.cost +
-					' RT · Balance: ' +
-					result.balance +
-					' RT' +
-					(outcome.receipt.replayed ? '\nRecorded result; no additional charge.' : ''),
-				COLORS[result.card.tier],
-			);
+			const who = userMention(player.userId);
+			const heading = '**Albert the Dealer · RC Crate**';
+			const rarity = title(result.card.tier);
+			const card = escapeMarkdown(result.card.name);
+			const details = [
+				result.copies === 1 ? 'New card' : 'Copy ×' + result.copies,
+				escapeMarkdown(result.card.set),
+				'Balance: ' + result.balance + ' RT',
+			].join(' · ');
+			const reveal =
+				heading +
+				'\n' +
+				who +
+				' opened a crate (' +
+				result.cost +
+				' RT). **' +
+				rarity +
+				' · ' +
+				card +
+				'**\n-# ' +
+				details +
+				(outcome.receipt.replayed ? ' · Recorded result; no additional charge' : '');
+			const accent = COLORS[result.card.tier];
 			let image = outcome.media?.result;
 			if (outcome.media) {
 				try {
-					await interaction.editReply({
-						embeds: [
-							{
-								...embed('Albert is opening your crate', 'One crate · ' + RULES.openingCost + ' RT'),
-								image: { url: 'attachment://opening.webp' },
-							},
-						],
-						files: [{ attachment: outcome.media.animation, name: 'opening.webp' }],
-						attachments: [],
-					});
+					await interaction.editReply(
+						openingPost(heading + '\n' + who + ' opened a crate (' + RULES.openingCost + ' RT)…', 0x8b5cf6, {
+							name: 'opening.webp',
+							data: outcome.media.animation,
+						}),
+					);
 					await setTimeout(outcome.media.durationMs + 1000);
 				} catch (error) {
 					image = undefined;
@@ -221,26 +254,20 @@ export class CaseCommand extends Command {
 				}
 			}
 			try {
-				await interaction.editReply({
-					embeds: [image ? { ...reveal, image: { url: 'attachment://' + image.name } } : reveal],
-					files: image ? [{ attachment: image.data, name: image.name }] : [],
-					attachments: [],
-				});
+				await interaction.editReply(openingPost(reveal, accent, image));
 			} catch (error) {
 				pino.warn({ err: error }, 'RC Crate reveal delivery failed');
 				// The receipt is already committed. Never draw again for delivery.
 				if (interaction.channel?.isSendable())
-					await interaction.channel.send({ embeds: [reveal], allowedMentions: { parse: [] } });
+					await interaction.channel.send(openingPost(reveal, accent));
 			}
 		} catch (error) {
 			pino.error({ err: error }, 'RC Crate command failed');
 			try {
-				await interaction.editReply({
-					content:
-						'The request could not be completed. Check /case balance and /case collection before opening again.',
-					embeds: [],
-					attachments: [],
-				});
+				const message =
+					'The request could not be completed. Check /case balance and /case collection before opening again.';
+				if (sub === 'open') await interaction.editReply(openingPost(message));
+				else await interaction.editReply({ content: message, embeds: [], attachments: [] });
 			} catch (deliveryError) {
 				pino.warn({ err: deliveryError }, 'RC Crate error reply failed');
 			}
