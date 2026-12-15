@@ -4,7 +4,6 @@
 // Modified 2026-12-15: collectible-card data, epic tier and long labels.
 import sharp from 'sharp';
 import type { Roll, Tier, Wheel } from './engine.ts';
-import { CARD_EDGE, CARD_FACE, CARD_FONT, CARD_MUTED, CARD_TEXT, familyColor, TIER_COLORS } from './card-style.ts';
 
 // The wheel spin as a case opening: a strip of outcome cards scrolls past a marker, slows down
 // and stops on the outcome that was already rolled. The strip is drawn once (SVG through sharp);
@@ -30,37 +29,31 @@ export const SPIN_SECONDS = 5;
 
 const BACKGROUND = '#111214';
 const MARKER_COLOR = '#8b5cf6';
-const FONT = CARD_FONT;
+const FONT = 'DejaVu Sans, sans-serif';
 
 const TIER_STYLE: Record<Tier, { label: string; color: string }> = {
-	common: { label: 'COMMON', color: TIER_COLORS.common },
-	uncommon: { label: 'UNCOMMON', color: TIER_COLORS.uncommon },
-	rare: { label: 'RARE', color: TIER_COLORS.rare },
-	epic: { label: 'EPIC', color: TIER_COLORS.epic },
-	legendary: { label: '✦ LEGENDARY', color: TIER_COLORS.legendary },
+	common: { label: 'COMMON', color: '#8b98ad' },
+	uncommon: { label: 'UNCOMMON', color: '#4f8cff' },
+	rare: { label: 'RARE', color: '#b45cff' },
+	epic: { label: 'EPIC', color: '#ff6abe' },
+	legendary: { label: '✦ LEGENDARY', color: '#f7d04a' },
 };
 
 const escapeXml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 /** The short line under a collectible card's name. */
-const cardAmount = (outcome: Outcome) => outcome.set === 'Amphetamines & related' ? 'Amphetamines' : outcome.set;
+const cardAmount = (outcome: Outcome) => (outcome.set === 'Amphetamines & related' ? 'Amphetamines' : outcome.set);
 
 function cardSvg(card: Card, x: number, landed: boolean): string {
 	const { label, color } = TIER_STYLE[card.tier];
-	const ink = familyColor(card.outcome.set);
-	const nameLength = Array.from(new Intl.Segmenter().segment(card.outcome.name)).length;
-	const nameSize = Math.min(16, Math.floor(116 / (Math.max(1, nameLength) * .78)));
+	const nameSize = card.outcome.name.length > 14 ? 11 : card.outcome.name.length > 10 ? 14 : 16;
 	return `<g transform="translate(${x},${CARD_TOP})">
-		<rect width="${CARD_W}" height="${CARD_H}" fill="${CARD_FACE}"/>
-		<rect width="${CARD_W}" height="${CARD_H}" fill="url(#glow-${card.tier}${landed ? '-landed' : ''})"/>
-		<rect x=".5" y=".5" width="${CARD_W - 1}" height="${CARD_H - 1}" fill="none" stroke="${landed ? color : CARD_EDGE}" stroke-width="${landed ? 2 : 1}"/>
-		<rect x="1" y="1" width="${CARD_W - 2}" height="3" fill="${ink}"/>
-		<text x="${CARD_W / 2}" y="25" text-anchor="middle" font-family="${FONT}" font-weight="bold" font-size="10" letter-spacing="1.2" fill="${color}">${escapeXml(label)}</text>
-		<path d="M9 34H119" stroke="${CARD_EDGE}"/>
-		<text x="${CARD_W / 2}" y="73" text-anchor="middle" font-family="${FONT}" font-weight="bold" font-size="${nameSize}" fill="${CARD_TEXT}">${escapeXml(card.outcome.name)}</text>
-		<text x="${CARD_W / 2}" y="96" text-anchor="middle" font-family="${FONT}" font-size="10" fill="${ink}">${escapeXml(cardAmount(card.outcome))}</text>
-		<path d="M9 107H119" stroke="${CARD_EDGE}"/>
-		<text x="${CARD_W / 2}" y="122" text-anchor="middle" font-family="${FONT}" font-size="9" fill="${CARD_MUTED}">NO. ${String(card.outcome.id + 1).padStart(3, '0')}</text>
-		<rect x="1" y="${CARD_H - 4}" width="${CARD_W - 2}" height="3" fill="${color}"/>
+		<rect width="${CARD_W}" height="${CARD_H}" rx="10" fill="#1d1f25"/>
+		<rect width="${CARD_W}" height="${CARD_H}" rx="10" fill="url(#glow-${card.tier}${landed ? '-landed' : ''})"/>
+		<rect x="0.5" y="0.5" width="${CARD_W - 1}" height="${CARD_H - 1}" rx="10" fill="none" stroke="${color}" stroke-opacity="${landed ? 1 : 0.35}" stroke-width="${landed ? 3 : 1}"/>
+		<text x="${CARD_W / 2}" y="30" text-anchor="middle" font-family="${FONT}" font-weight="bold" font-size="10" letter-spacing="1.5" fill="${color}">${escapeXml(label)}</text>
+		<text x="${CARD_W / 2}" y="${CARD_H / 2 + 8}" text-anchor="middle" font-family="${FONT}" font-weight="bold" font-size="${nameSize}" fill="#f2f3f5">${escapeXml(card.outcome.name)}</text>
+		<text x="${CARD_W / 2}" y="${CARD_H / 2 + 30}" text-anchor="middle" font-family="${FONT}" font-size="11.5" fill="#b5bac1">${escapeXml(cardAmount(card.outcome))}</text>
+		<rect x="14" y="${CARD_H - 9}" width="${CARD_W - 28}" height="4" rx="2" fill="${color}"/>
 	</g>`;
 }
 
@@ -276,7 +269,7 @@ function glintSvg(card: Card, left: number, sweep: number | null, twinkle: numbe
 		}
 	}
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}"><defs>
-		<clipPath id="card"><rect x="${x}" y="${CARD_TOP}" width="${CARD_W}" height="${CARD_H}"/></clipPath>
+		<clipPath id="card"><rect x="${x}" y="${CARD_TOP}" width="${CARD_W}" height="${CARD_H}" rx="10"/></clipPath>
 		<linearGradient id="streak" x1="0" x2="1">
 			<stop offset="0" stop-color="#fff" stop-opacity="0"/>
 			<stop offset="0.5" stop-color="#fff" stop-opacity="0.42"/>
