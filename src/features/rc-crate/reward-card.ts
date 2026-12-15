@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Dedicated collectible artwork. The original Alfred reel remains unchanged.
 import sharp from 'sharp';
-import { DEFAULT_WHEEL, type Card, type Tier } from './engine.ts';
+import { CARDS, DEFAULT_WHEEL, TIERS, type Card, type Tier } from './engine.ts';
 import { renderSpin, type RenderedSpin } from './spin-animation.ts';
 
 const COLORS: Record<Tier, string> = {
@@ -72,44 +72,67 @@ function motifArt(theme: Theme, id: number): string {
 	}
 }
 
-/** Stable family identity, with the original catalog as the only source of metadata. */
+/** Dark catalogue plate. Family illustration is decorative; profile counts are real. */
 export function rewardSvg(card: Card): string {
 	const color = COLORS[card.tier];
 	const theme = THEMES[card.set] ?? fallback;
 	const nameLength = Array.from(new Intl.Segmenter().segment(card.name)).length;
-	const nameSize = Math.min(42, Math.floor(358 / (Math.max(1, nameLength) * .75)));
+	const nameSize = Math.min(37, Math.floor(385 / (Math.max(1, nameLength) * .78)));
 	const number = String(card.id + 1).padStart(3, '0');
-	const artX = theme.align === 'left' ? 8 : 395;
-	const textX = theme.align === 'left' ? 263 : 24;
-	const textEnd = textX + 352;
-	const tierIndex = Object.keys(COLORS).indexOf(card.tier);
-	const marks = Array.from({ length: 5 }, (_, i) => `<rect x="${textEnd - 48 + i * 10}" y="27" width="7" height="3" rx="1" fill="${color}" opacity="${i <= tierIndex ? 1 : .22}"/>`).join('');
+	const family = CARDS.filter(c => c.set === card.set);
+	const familyNumber = String(Object.keys(THEMES).indexOf(card.set) + 1).padStart(2, '0');
+	const tierIndex = TIERS.indexOf(card.tier);
+	const counts = TIERS.map(t => family.filter(c => c.tier === t).length);
+	const maxCount = Math.max(1, ...counts);
+	const bars = counts.map((count, i) => {
+		const x = 444 + i * 36;
+		const h = count / maxCount * 17;
+		const shade = COLORS[TIERS[i]!];
+		return `<rect x="${x}" y="${163 - h}" width="19" height="${h}" rx="1" fill="${shade}" opacity=".72"/><text x="${x + 9.5}" y="174" text-anchor="middle" fill="#b4bbc5" font-size="8">${['C','U','R','E','L'][i]}</text><text x="${x + 9.5}" y="${159 - h}" text-anchor="middle" fill="#dce0e7" font-size="8">${count}</text>`;
+	}).join('');
+	const marks = TIERS.map((_, i) => `<rect x="${573 + i * 9}" y="20" width="6" height="3" rx="1" fill="${color}" opacity="${i <= tierIndex ? 1 : .22}"/>`).join('');
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="190" viewBox="0 0 640 190">
 	<defs>
-		<linearGradient id="paper" x2="1" y2="1"><stop stop-color="${theme.paper}"/><stop offset="1" stop-color="#111820"/></linearGradient>
-		<radialGradient id="wash"><stop stop-color="${theme.ink}" stop-opacity=".19"/><stop offset="1" stop-color="${theme.ink}" stop-opacity="0"/></radialGradient>
-		<pattern id="grain" width="19" height="13" patternUnits="userSpaceOnUse"><path d="M2 3h1m8 7h1m6 -5h1M5 11h1" stroke="${theme.ink}" stroke-opacity=".14"/></pattern>
-		<clipPath id="art"><rect x="0" y="0" width="237" height="174" rx="5"/></clipPath>
+		<linearGradient id="paper" x2="1" y2="1"><stop stop-color="#181c22"/><stop offset="1" stop-color="#101318"/></linearGradient>
+		<linearGradient id="family"><stop stop-color="${theme.paper}"/><stop offset="1" stop-color="#14171d"/></linearGradient>
+		<radialGradient id="wash"><stop stop-color="${theme.ink}" stop-opacity=".2"/><stop offset="1" stop-color="${theme.ink}" stop-opacity="0"/></radialGradient>
+		<pattern id="grain" width="17" height="13" patternUnits="userSpaceOnUse"><path d="M2 3h1m8 7h1m6 -5h1M5 11h1" stroke="#b3bfce" stroke-opacity=".07"/></pattern>
+		<clipPath id="art"><rect x="427" y="58" width="201" height="65" rx="3"/></clipPath>
 	</defs>
-	<rect x="1" y="1" width="638" height="188" rx="9" fill="url(#paper)" stroke="${color}" stroke-width="2"/>
-	<rect x="7" y="7" width="626" height="176" rx="6" fill="url(#grain)" stroke="${theme.ink}" stroke-opacity=".3"/>
-	<g transform="translate(${artX} 8)" clip-path="url(#art)">
-		<rect width="237" height="174" fill="${theme.paper}"/>
-		<ellipse cx="118" cy="87" rx="155" ry="120" fill="url(#wash)"/>
-		<g fill="none" stroke="${theme.ink}" stroke-width="1">${motifArt(theme, card.id)}</g>
-		<rect x=".5" y=".5" width="236" height="173" rx="5" fill="none" stroke="${theme.ink}" stroke-opacity=".5"/>
-	</g>
+	<rect x="1" y="1" width="638" height="188" rx="8" fill="url(#paper)" stroke="#505965" stroke-width="1.5"/>
+	<rect x="6" y="6" width="628" height="178" rx="5" fill="url(#grain)" stroke="#343c46"/>
+	<path d="M10 10H52M10 10V32M630 180H588M630 180V158" fill="none" stroke="${color}" stroke-width="1.5"/>
 	<g font-family="DejaVu Sans, sans-serif">
-		<text x="${textX}" y="30" fill="${theme.ink}" font-size="10" letter-spacing="2">RC CRATE / SERIES 02</text>
+		<text x="19" y="24" font-size="11" font-weight="bold" letter-spacing="1.7" fill="#f3f0e9">RC CRATE</text>
+		<text x="107" y="24" font-size="9" letter-spacing="1.1" fill="#9ea8b5">SERIES 02 / REFERENCE CATALOGUE</text>
 		${marks}
-		<path d="M${textX} 40H${textEnd}" stroke="${theme.ink}" stroke-opacity=".55"/>
-		<text x="${textX}" y="57" fill="${color}" font-size="11" font-weight="bold" letter-spacing="2">${card.tier.toUpperCase()}</text>
-		<text x="${textEnd}" y="57" text-anchor="end" fill="#d0d2d1" font-size="10">NO. ${number} / 464</text>
-		<text x="${textX}" y="103" font-family="Georgia, DejaVu Serif, serif" font-size="${nameSize}" font-weight="bold" fill="#f3efe6">${escapeXml(card.name)}</text>
-		<text x="${textX}" y="130" fill="${theme.ink}" font-size="15">${escapeXml(card.set)}</text>
-		<path d="M${textX} 144H${textEnd}" stroke="${theme.ink}" stroke-opacity=".55"/>
-		<text x="${textX}" y="164" fill="#d0d2d1" font-size="10" letter-spacing="1.5">ALBERT THE DEALER</text>
-		<text x="${textEnd}" y="164" text-anchor="end" fill="${theme.ink}" font-size="10">COLLECTIBLE / 02</text>
+		<rect x="12" y="34" width="404" height="20" rx="2" fill="url(#family)" stroke="${theme.ink}" stroke-opacity=".3"/>
+		<rect x="12" y="34" width="3" height="20" fill="${theme.ink}"/>
+		<text x="22" y="48" font-size="10" font-weight="bold" letter-spacing=".8" fill="${theme.ink}">${escapeXml(card.set.toUpperCase())}</text>
+		<text x="407" y="48" font-size="9" text-anchor="end" fill="#c4cbd4">FAMILY ${familyNumber} / 12</text>
+		<text x="428" y="44" font-size="9" letter-spacing="1" fill="#a5aeba">GAME RARITY</text>
+		<text x="620" y="46" font-size="13" font-weight="bold" text-anchor="end" fill="${color}">${card.tier.toUpperCase()}</text>
+		<text x="19" y="100" font-family="Georgia, DejaVu Serif, serif" font-size="${nameSize}" font-weight="bold" fill="#f1eee8">${escapeXml(card.name)}</text>
+		<path d="M19 113H405" stroke="#4b5562" stroke-width=".8"/>
+		<text x="19" y="127" font-size="9" letter-spacing="1.1" fill="#9ea8b5">CATALOGUE INDEX</text>
+		<text x="219" y="127" font-size="9" letter-spacing="1.1" fill="#9ea8b5">SET SIZE</text>
+		<text x="19" y="147" font-size="15" font-weight="bold" fill="#e1e4e9">NO. ${number} / 464</text>
+		<text x="219" y="147" font-size="15" font-weight="bold" fill="#e1e4e9">${family.length} cards</text>
+		<path d="M19 156H405" stroke="#4b5562" stroke-width=".8"/>
+		<text x="19" y="171" font-size="9" letter-spacing="1.5" fill="#aeb7c2">ALBERT THE DEALER</text>
+		<text x="405" y="171" text-anchor="end" font-size="9" letter-spacing=".5" fill="#aeb7c2">FICTIONAL COLLECTIBLE</text>
+		<rect x="427" y="58" width="201" height="65" rx="3" fill="${theme.paper}"/>
+		<g clip-path="url(#art)">
+			<g transform="translate(427 30) scale(.86 .65)">
+				<ellipse cx="118" cy="87" rx="155" ry="120" fill="url(#wash)"/>
+				<g fill="none" stroke="${theme.ink}" stroke-width="1">${motifArt(theme, card.id)}</g>
+			</g>
+		</g>
+		<rect x="427" y="58" width="201" height="65" rx="3" fill="none" stroke="${theme.ink}" stroke-opacity=".4"/>
+		<text x="436" y="70" font-size="7" letter-spacing="1" fill="#f0f0eb">FAMILY ART</text>
+		<text x="428" y="135" font-size="8" letter-spacing=".9" fill="#aeb7c2">SET PROFILE / CARD COUNTS</text>
+		<path d="M436 163H620" stroke="#59616d" stroke-width=".7"/>
+		${bars}
 	</g>
 </svg>`;
 }
